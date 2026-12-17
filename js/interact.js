@@ -325,9 +325,13 @@ $('fireworkBtn').addEventListener('click', () => {
 });
 
 // 5. 音乐律动（三合一：八音盒 / 联动网易云外放实时收音 / 捕获网页内录音频 / 本地音频）
+// 5. 默认背景音乐 / 联动外放 / 捕获网页音频 / 本地音乐
 let audioCtx = null, analyser = null, audioEl = null, liveStream = null, liveSource = null;
 let audioMode = 'off'; // 'off' | 'box' | 'file' | 'mic' | 'tab'
 let boxTimer = null;
+let audioMode = 'off'; // 'off' | 'file'（默认或本地音乐） | 'mic' | 'tab'
+let musicSource = null, musicAnalyser = null, localMusicUrl = null;
+let usingLocalMusic = false;
 
 const BOX_NOTES = [
   [523.25, 261.63], [659.25, 0], [783.99, 329.63], [659.25, 0],
@@ -337,6 +341,11 @@ const BOX_NOTES = [
 ];
 let noteIdx = 0;
 const simEnergy = { bass: 0, mid: 0, treble: 0 };
+function updateMusicButton(active = false) {
+  $('musicBtn').textContent = `♪ ${usingLocalMusic ? '本地音乐' : '背景音乐'}律动：${active ? '开' : '关'}`;
+  $('musicBtn').classList.toggle('active', active);
+}
+updateMusicButton();
 
 async function ensureAudioCtx() {
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -352,6 +361,7 @@ function stopAllAudio() {
   simEnergy.bass = simEnergy.mid = simEnergy.treble = 0;
   $('musicBtn').textContent = '♪ 八音盒律动：关';
   $('musicBtn').classList.remove('active');
+  updateMusicButton();
   $('liveListenBtn').textContent = '🎙 联动网易云/外放：关';
   $('liveListenBtn').classList.remove('active');
   $('tabAudioBtn').textContent = '🖥 捕获网页音频（耳机）';
@@ -366,6 +376,24 @@ function strikeTone(freq, vol, dur, type = 'sine') {
   gain.gain.exponentialRampToValueAtTime(0.0005, audioCtx.currentTime + dur);
   osc.connect(gain); gain.connect(audioCtx.destination);
   osc.start(); osc.stop(audioCtx.currentTime + dur + 0.03);
+function prepareMusicPlayer() {
+  if (!audioEl) {
+    audioEl = new Audio(new URL('../assets/bgm.mp3', import.meta.url).href);
+    audioEl.loop = true;
+    audioEl.volume = 0.65;
+    audioEl.preload = 'none';
+  }
+  // 每个播放器只创建一次音频节点，暂停和恢复时复用。
+  if (!musicSource) {
+    musicSource = audioCtx.createMediaElementSource(audioEl);
+    musicAnalyser = audioCtx.createAnalyser();
+    musicAnalyser.fftSize = 256;
+    musicAnalyser.smoothingTimeConstant = 0.72;
+    musicSource.connect(musicAnalyser);
+    musicAnalyser.connect(audioCtx.destination);
+  }
+  // 从麦克风或网页音频切回音乐时，恢复音乐自己的频谱分析器。
+  analyser = musicAnalyser;
 }
 
 function playBoxNote() {
@@ -376,6 +404,21 @@ function playBoxNote() {
   if (bass > 0) { strikeTone(bass, 0.065, 1.2, 'sine'); simEnergy.bass = 1.0; }
   else simEnergy.bass = Math.max(simEnergy.bass, 0.45);
   simEnergy.mid = 0.88; simEnergy.treble = 0.95;
+async function startSelectedMusic() {
+  try {
+    await ensureAudioCtx();
+    stopAllAudio();
+    prepareMusicPlayer();
+    await audioEl.play();
+    audioMode = 'file';
+    updateMusicButton(true);
+    showToast(usingLocalMusic ? '外围银河海浪正随本地音乐律动 ♪' : 'May Christmas fill your heart with music ♪');
+  } catch (error) {
+    stopAllAudio();
+    showToast(error.name === 'NotAllowedError'
+      ? '请再点一次音乐按钮，开启背景音乐 ♪'
+      : '背景音乐暂时无法播放，请稍后重试 ♪');
+  }
 }
 
 $('musicBtn').addEventListener('click', async () => {
@@ -396,6 +439,8 @@ $('musicBtn').addEventListener('click', async () => {
     $('musicBtn').classList.add('active');
     showToast('八音盒已开启，看外围银河轻轻律动 ♪');
   }
+  if (audioMode === 'file') { stopAllAudio(); return; }
+  await startSelectedMusic();
 });
 
 // 联动网易云 / QQ音乐等任意正在外放的播放器（高保真关闭降噪收音）
@@ -457,6 +502,11 @@ $('musicFileInput').addEventListener('change', async (e) => {
   stopAllAudio();
   if (audioEl) { audioEl.pause(); URL.revokeObjectURL(audioEl.src); }
   audioEl = new Audio(URL.createObjectURL(file));
+  if (musicSource) musicSource.disconnect();
+  if (musicAnalyser) musicAnalyser.disconnect();
+  if (localMusicUrl) URL.revokeObjectURL(localMusicUrl);
+  localMusicUrl = URL.createObjectURL(file);
+  audioEl = new Audio(localMusicUrl);
   audioEl.loop = true;
   const src = audioCtx.createMediaElementSource(audioEl);
   analyser = audioCtx.createAnalyser();
@@ -468,6 +518,12 @@ $('musicFileInput').addEventListener('change', async (e) => {
   $('musicBtn').textContent = '♪ 本地音乐律动：开';
   $('musicBtn').classList.add('active');
   showToast(`已载入：${file.name} ♪`);
+  audioEl.volume = 0.65;
+  musicSource = null;
+  musicAnalyser = null;
+  usingLocalMusic = true;
+  e.target.value = '';
+  await startSelectedMusic();
 });
 
 const freqData = new Uint8Array(128);
