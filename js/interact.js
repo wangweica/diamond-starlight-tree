@@ -74,7 +74,12 @@ function selectShape(shapeKey, label) {
   document.querySelectorAll('#shapeGroup .pill').forEach((b) => b.classList.toggle('active', b.dataset.shape === shapeKey));
   document.querySelectorAll('[data-shape-quick]').forEach((b) => b.classList.toggle('active', b.dataset.shapeQuick === shapeKey));
   app.setShape(shapeKey);
-  if (label) showToast(`形态变换：${label}`);
+  const blessings = {
+  tree: 'Warm wishes always 🎄',
+  ring: 'Bright days await ✨',
+  galaxy: 'May all go well 🌌',
+  nebula: 'Cheers to new year 💫'
+  };
 }
 
 $('themeGroup').addEventListener('click', (e) => {
@@ -98,14 +103,14 @@ function triggerReplay() {
   if (photoOpen) closePolaroid();
   selectShape('tree');
   app.replayIntro();
-  showToast('银河缓缓绽开，领航星盘旋点亮圣诞树 ✦');
+  showToast('Joy & success ahead ✦');
 }
 $('replayBtn').addEventListener('click', triggerReplay);
 $('replayDockBtn').addEventListener('click', triggerReplay);
 
 function triggerRain() {
   app.triggerDiamondRain();
-  showToast('天降钻石银河雨 ☄');
+  showToast('Peace to you ☄');
 }
 $('rainBtn').addEventListener('click', triggerRain);
 $('quickRainBtn').addEventListener('click', triggerRain);
