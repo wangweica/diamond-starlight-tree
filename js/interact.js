@@ -324,23 +324,12 @@ $('fireworkBtn').addEventListener('click', () => {
   showToast('两侧多色碎钻烟花绽放 ✺');
 });
 
-// 5. 音乐律动（三合一：八音盒 / 联动网易云外放实时收音 / 捕获网页内录音频 / 本地音频）
 // 5. 默认背景音乐 / 联动外放 / 捕获网页音频 / 本地音乐
 let audioCtx = null, analyser = null, audioEl = null, liveStream = null, liveSource = null;
-let audioMode = 'off'; // 'off' | 'box' | 'file' | 'mic' | 'tab'
-let boxTimer = null;
 let audioMode = 'off'; // 'off' | 'file'（默认或本地音乐） | 'mic' | 'tab'
 let musicSource = null, musicAnalyser = null, localMusicUrl = null;
 let usingLocalMusic = false;
 
-const BOX_NOTES = [
-  [523.25, 261.63], [659.25, 0], [783.99, 329.63], [659.25, 0],
-  [880.0, 349.23], [783.99, 0], [659.25, 329.63], [587.33, 293.66],
-  [523.25, 261.63], [587.33, 0], [659.25, 329.63], [783.99, 0],
-  [1046.5, 392.0], [880.0, 0], [783.99, 329.63], [659.25, 261.63],
-];
-let noteIdx = 0;
-const simEnergy = { bass: 0, mid: 0, treble: 0 };
 function updateMusicButton(active = false) {
   $('musicBtn').textContent = `♪ ${usingLocalMusic ? '本地音乐' : '背景音乐'}律动：${active ? '开' : '关'}`;
   $('musicBtn').classList.toggle('active', active);
@@ -353,14 +342,10 @@ async function ensureAudioCtx() {
 }
 
 function stopAllAudio() {
-  clearInterval(boxTimer);
   if (audioEl) audioEl.pause();
   if (liveSource) { try { liveSource.disconnect(); } catch {} liveSource = null; }
   if (liveStream) { liveStream.getTracks().forEach((t) => t.stop()); liveStream = null; }
   audioMode = 'off';
-  simEnergy.bass = simEnergy.mid = simEnergy.treble = 0;
-  $('musicBtn').textContent = '♪ 八音盒律动：关';
-  $('musicBtn').classList.remove('active');
   updateMusicButton();
   $('liveListenBtn').textContent = '🎙 联动网易云/外放：关';
   $('liveListenBtn').classList.remove('active');
@@ -368,14 +353,6 @@ function stopAllAudio() {
   $('tabAudioBtn').classList.remove('active');
 }
 
-function strikeTone(freq, vol, dur, type = 'sine') {
-  const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-  osc.type = type; osc.frequency.value = freq;
-  gain.gain.setValueAtTime(0.0008, audioCtx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(vol, audioCtx.currentTime + 0.035);
-  gain.gain.exponentialRampToValueAtTime(0.0005, audioCtx.currentTime + dur);
-  osc.connect(gain); gain.connect(audioCtx.destination);
-  osc.start(); osc.stop(audioCtx.currentTime + dur + 0.03);
 function prepareMusicPlayer() {
   if (!audioEl) {
     audioEl = new Audio(new URL('../assets/bgm.mp3', import.meta.url).href);
@@ -396,14 +373,6 @@ function prepareMusicPlayer() {
   analyser = musicAnalyser;
 }
 
-function playBoxNote() {
-  if (audioMode !== 'box' || !audioCtx) return;
-  const [mel, bass] = BOX_NOTES[noteIdx++ % BOX_NOTES.length];
-  strikeTone(mel, 0.08, 1.05, 'sine');
-  strikeTone(mel * 2, 0.018, 0.55, 'triangle');
-  if (bass > 0) { strikeTone(bass, 0.065, 1.2, 'sine'); simEnergy.bass = 1.0; }
-  else simEnergy.bass = Math.max(simEnergy.bass, 0.45);
-  simEnergy.mid = 0.88; simEnergy.treble = 0.95;
 async function startSelectedMusic() {
   try {
     await ensureAudioCtx();
@@ -422,23 +391,6 @@ async function startSelectedMusic() {
 }
 
 $('musicBtn').addEventListener('click', async () => {
-  if (audioMode === 'box' || audioMode === 'file') { stopAllAudio(); return; }
-  await ensureAudioCtx();
-  stopAllAudio();
-  if (audioEl) {
-    audioMode = 'file';
-    await audioEl.play();
-    $('musicBtn').textContent = '♪ 本地音乐律动：开';
-    $('musicBtn').classList.add('active');
-    showToast('外围银河海浪正随本地音乐律动 ♪');
-  } else {
-    audioMode = 'box';
-    playBoxNote();
-    boxTimer = setInterval(playBoxNote, 560);
-    $('musicBtn').textContent = '♪ 八音盒律动：开';
-    $('musicBtn').classList.add('active');
-    showToast('八音盒已开启，看外围银河轻轻律动 ♪');
-  }
   if (audioMode === 'file') { stopAllAudio(); return; }
   await startSelectedMusic();
 });
@@ -498,26 +450,13 @@ $('tabAudioBtn').addEventListener('click', async () => {
 $('musicFileInput').addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
-  await ensureAudioCtx();
   stopAllAudio();
-  if (audioEl) { audioEl.pause(); URL.revokeObjectURL(audioEl.src); }
-  audioEl = new Audio(URL.createObjectURL(file));
   if (musicSource) musicSource.disconnect();
   if (musicAnalyser) musicAnalyser.disconnect();
   if (localMusicUrl) URL.revokeObjectURL(localMusicUrl);
   localMusicUrl = URL.createObjectURL(file);
   audioEl = new Audio(localMusicUrl);
   audioEl.loop = true;
-  const src = audioCtx.createMediaElementSource(audioEl);
-  analyser = audioCtx.createAnalyser();
-  analyser.fftSize = 256;
-  analyser.smoothingTimeConstant = 0.72;
-  src.connect(analyser); analyser.connect(audioCtx.destination);
-  await audioEl.play();
-  audioMode = 'file';
-  $('musicBtn').textContent = '♪ 本地音乐律动：开';
-  $('musicBtn').classList.add('active');
-  showToast(`已载入：${file.name} ♪`);
   audioEl.volume = 0.65;
   musicSource = null;
   musicAnalyser = null;
@@ -540,13 +479,6 @@ const freqData = new Uint8Array(128);
     tBass = Math.min(1.25, Math.pow((bSum / (7 * 255)) * gainBoost, 1.1) * 1.7);
     tMid = Math.min(1.15, (mSum / (21 * 255)) * 1.6 * gainBoost);
     tTreble = Math.min(1.15, (hSum / (40 * 255)) * 1.8 * gainBoost);
-  } else if (audioMode === 'box') {
-    simEnergy.bass *= 0.945;
-    simEnergy.mid *= 0.955;
-    simEnergy.treble *= 0.93;
-    tBass = simEnergy.bass;
-    tMid = simEnergy.mid;
-    tTreble = simEnergy.treble;
   }
   app.ctrl.bass += (tBass - app.ctrl.bass) * 0.22;
   app.ctrl.mid += (tMid - app.ctrl.mid) * 0.2;
