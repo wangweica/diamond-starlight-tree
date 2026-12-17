@@ -75,12 +75,12 @@ function selectShape(shapeKey, label) {
   document.querySelectorAll('[data-shape-quick]').forEach((b) => b.classList.toggle('active', b.dataset.shapeQuick === shapeKey));
   app.setShape(shapeKey);
   const blessings = {
-  tree: 'Warm wishes always 🎄',
-  ring: 'Bright days await ✨',
-  galaxy: 'May all go well 🌌',
-  nebula: 'Cheers to new year 💫'
+  tree: 'May your Christmas be merry and bright 🎄',
+  ring: 'May Christmas surround you with love ✨',
+  galaxy: 'May your Christmas wishes come true 🌟',
+  nebula: 'May Christmas magic fill your heart ❄️'
   };
-  if (label) showToast(blessings[shapeKey] || 'All the best ✨');
+  if (label) showToast(blessings[shapeKey] || 'Wishing you a joyful Christmas ✨');
 }
 
 $('themeGroup').addEventListener('click', (e) => {
@@ -104,14 +104,14 @@ function triggerReplay() {
   if (photoOpen) closePolaroid();
   selectShape('tree');
   app.replayIntro();
-  showToast('Joy & success ahead ✦');
+  showToast('Let the Christmas magic begin ✦');
 }
 $('replayBtn').addEventListener('click', triggerReplay);
 $('replayDockBtn').addEventListener('click', triggerReplay);
 
 function triggerRain() {
   app.triggerDiamondRain();
-  showToast('Peace to you ☄');
+  showToast('May Christmas blessings rain upon you ☄');
 }
 $('rainBtn').addEventListener('click', triggerRain);
 $('quickRainBtn').addEventListener('click', triggerRain);
