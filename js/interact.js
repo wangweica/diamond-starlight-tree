@@ -80,6 +80,7 @@ function selectShape(shapeKey, label) {
   galaxy: 'May all go well 🌌',
   nebula: 'Cheers to new year 💫'
   };
+  if (label) showToast(blessings[shapeKey] || 'All the best ✨');
 }
 
 $('themeGroup').addEventListener('click', (e) => {
